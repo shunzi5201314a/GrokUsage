@@ -1,0 +1,21 @@
+# Build output
+/build/
+/.vs/
+/GrokUsage.exe
+/WebView2Loader.dll
+*.obj
+*.pdb
+*.ilk
+*.exp
+*.lib
+!third_party/WebView2/lib/*.lib
+*.user
+.env*
+
+# Local authenticated WebView2 profile (contains session cookies; never commit)
+/userdata/
+
+# Scratch / local screenshots
+/scratch/
+/dist/
+__pycache__/

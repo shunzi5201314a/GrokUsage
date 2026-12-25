@@ -1,0 +1,245 @@
+{
+  "availability": "available",
+  "startTime": "2026-12-23T07:54:48.383Z",
+  "endTime": "2026-12-30T07:54:48.383Z",
+  "totalContractedCost": "0.0000000000",
+  "totalTokens": 375192513,
+  "totalIncludedTokens": 362321478,
+  "series": [
+    {
+      "dimensions": {
+        "usageType": "free"
+      },
+      "costRank": 1,
+      "tokenRank": 2,
+      "totalContractedCost": "0.0000000000",
+      "totalTokens": 8031950,
+      "totalIncludedTokens": 0,
+      "points": [
+        {
+          "dayStartTime": "2026-12-23T00:00:00.000Z",
+          "contractedCost": "0.0000000000",
+          "tokens": 711902,
+          "includedTokens": 0
+        },
+        {
+          "dayStartTime": "2026-12-24T00:00:00.000Z",
+          "contractedCost": "0.0000000000",
+          "tokens": 7320048,
+          "includedTokens": 0
+        },
+        {
+          "dayStartTime": "2026-12-25T00:00:00.000Z",
+          "contractedCost": "0.0000000000",
+          "tokens": 0,
+          "includedTokens": 0
+        },
+        {
+          "dayStartTime": "2026-12-26T00:00:00.000Z",
+          "contractedCost": "0.0000000000",
+          "tokens": 0,
+          "includedTokens": 0
+        },
+        {
+          "dayStartTime": "2026-12-27T00:00:00.000Z",
+          "contractedCost": "0.0000000000",
+          "tokens": 0,
+          "includedTokens": 0
+        },
+        {
+          "dayStartTime": "2026-12-28T00:00:00.000Z",
+          "contractedCost": "0.0000000000",
+          "tokens": 0,
+          "includedTokens": 0
+        },
+        {
+          "dayStartTime": "2026-12-29T00:00:00.000Z",
+          "contractedCost": "0.0000000000",
+          "tokens": 0,
+          "includedTokens": 0
+        },
+        {
+          "dayStartTime": "2026-12-30T00:00:00.000Z",
+          "contractedCost": "0.0000000000",
+          "tokens": 0,
+          "includedTokens": 0
+        }
+      ]
+    },
+    {
+      "dimensions": {
+        "usageType": "included"
+      },
+      "costRank": 2,
+      "tokenRank": 1,
+      "totalContractedCost": "0.0000000000",
+      "totalTokens": 362321478,
+      "totalIncludedTokens": 362321478,
+      "points": [
+        {
+          "dayStartTime": "2026-12-23T00:00:00.000Z",
+          "contractedCost": "0.0000000000",
+          "tokens": 110112284,
+          "includedTokens": 110112284
+        },
+        {
+          "dayStartTime": "2026-12-24T00:00:00.000Z",
+          "contractedCost": "0.0000000000",
+          "tokens": 128142256,
+          "includedTokens": 128142256
+        },
+        {
+          "dayStartTime": "2026-12-25T00:00:00.000Z",
+          "contractedCost": "0.0000000000",
+          "tokens": 124066938,
+          "includedTokens": 124066938
+        },
+        {
+          "dayStartTime": "2026-12-26T00:00:00.000Z",
+          "contractedCost": "0.0000000000",
+          "tokens": 0,
+          "includedTokens": 0
+        },
+        {
+          "dayStartTime": "2026-12-27T00:00:00.000Z",
+          "contractedCost": "0.0000000000",
+          "tokens": 0,
+          "includedTokens": 0
+        },
+        {
+          "dayStartTime": "2026-12-28T00:00:00.000Z",
+          "contractedCost": "0.0000000000",
+          "tokens": 0,
+          "includedTokens": 0
+        },
+        {
+          "dayStartTime": "2026-12-29T00:00:00.000Z",
+          "contractedCost": "0.0000000000",
+          "tokens": 0,
+          "includedTokens": 0
+        },
+        {
+          "dayStartTime": "2026-12-30T00:00:00.000Z",
+          "contractedCost": "0.0000000000",
+          "tokens": 0,
+          "includedTokens": 0
+        }
+      ]
+    },
+    {
+      "dimensions": {
+        "usageType": "on_demand"
+      },
+      "costRank": 3,
+      "tokenRank": 3,
+      "totalContractedCost": "0.0000000000",
+      "totalTokens": 4839085,
+      "totalIncludedTokens": 0,
+      "points": [
+        {
+          "dayStartTime": "2026-12-23T00:00:00.000Z",
+          "contractedCost": "0.0000000000",
+          "tokens": 0,
+          "includedTokens": 0
+        },
+        {
+          "dayStartTime": "2026-12-24T00:00:00.000Z",
+          "contractedCost": "0.0000000000",
+          "tokens": 4839085,
+          "includedTokens": 0
+        },
+        {
+          "dayStartTime": "2026-12-25T00:00:00.000Z",
+          "contractedCost": "0.0000000000",
+          "tokens": 0,
+          "includedTokens": 0
+        },
+        {
+          "dayStartTime": "2026-12-26T00:00:00.000Z",
+          "contractedCost": "0.0000000000",
+          "tokens": 0,
+          "includedTokens": 0
+        },
+        {
+          "dayStartTime": "2026-12-27T00:00:00.000Z",
+          "contractedCost": "0.0000000000",
+          "tokens": 0,
+          "includedTokens": 0
+        },
+        {
+          "dayStartTime": "2026-12-28T00:00:00.000Z",
+          "contractedCost": "0.0000000000",
+          "tokens": 0,
+          "includedTokens": 0
+        },
+        {
+          "dayStartTime": "2026-12-29T00:00:00.000Z",
+          "contractedCost": "0.0000000000",
+          "tokens": 0,
+          "includedTokens": 0
+        },
+        {
+          "dayStartTime": "2026-12-30T00:00:00.000Z",
+          "contractedCost": "0.0000000000",
+          "tokens": 0,
+          "includedTokens": 0
+        }
+      ]
+    }
+  ],
+  "other": {
+    "totalContractedCost": "0.0000000000",
+    "totalTokens": 0,
+    "totalIncludedTokens": 0,
+    "points": [
+      {
+        "dayStartTime": "2026-12-23T00:00:00.000Z",
+        "contractedCost": "0.0000000000",
+        "tokens": 0,
+        "includedTokens": 0
+      },
+      {
+        "dayStartTime": "2026-12-24T00:00:00.000Z",
+        "contractedCost": "0.0000000000",
+        "tokens": 0,
+        "includedTokens": 0
+      },
+      {
+        "dayStartTime": "2026-12-25T00:00:00.000Z",
+        "contractedCost": "0.0000000000",
+        "tokens": 0,
+        "includedTokens": 0
+      },
+      {
+        "dayStartTime": "2026-12-26T00:00:00.000Z",
+        "contractedCost": "0.0000000000",
+        "tokens": 0,
+        "includedTokens": 0
+      },
+      {
+        "dayStartTime": "2026-12-27T00:00:00.000Z",
+        "contractedCost": "0.0000000000",
+        "tokens": 0,
+        "includedTokens": 0
+      },
+      {
+        "dayStartTime": "2026-12-28T00:00:00.000Z",
+        "contractedCost": "0.0000000000",
+        "tokens": 0,
+        "includedTokens": 0
+      },
+      {
+        "dayStartTime": "2026-12-29T00:00:00.000Z",
+        "contractedCost": "0.0000000000",
+        "tokens": 0,
+        "includedTokens": 0
+      },
+      {
+        "dayStartTime": "2026-12-30T00:00:00.000Z",
+        "contractedCost": "0.0000000000",
+        "tokens": 0,
+        "includedTokens": 0
+      }
+    ]
+  }
+}
