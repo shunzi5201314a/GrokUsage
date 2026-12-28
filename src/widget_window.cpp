@@ -49,6 +49,11 @@ std::wstring FormatClock(int64_t epoch_ms) {
 }
 
 std::wstring FormatProductName(const std::wstring& s) {
+    // grok.com usage-status product ids
+    if (s == L"cursor") return L"Build";
+    if (s == L"grok-bot") return L"Bot";
+    if (s == L"grok-app-builder") return L"App Builder";
+    // Grok CLI billing product names (legacy)
     if (s == L"GrokBuild") return L"Build";
     if (s == L"GrokChat") return L"Chat";
     if (s == L"GrokBot") return L"Bot";
@@ -234,6 +239,7 @@ void WidgetWindow::ApplySettings(const AppSettings& s) {
             hover_button_ = 0;
             tracking_mouse_ = false;
             suppress_next_click_ = false;
+            compact_drag_pending_ = false;
             dragging_ = false;
             hover_start_tick_ = 0;
             if (settings_.compact_mode) {
@@ -314,6 +320,7 @@ void WidgetWindow::ExpandFromCompact() {
     hover_expanded_ = true;
     hover_button_ = 0;
     tracking_mouse_ = false;
+    compact_drag_pending_ = false;
     hover_suppressed_ = false;
     hover_start_tick_ = 0;
     // If the user pressed the mouse in compact mode and dragged/hover-expanded,
@@ -338,15 +345,54 @@ void WidgetWindow::CollapseToCompact() {
     hover_expanded_ = false;
     hover_button_ = 0;
     tracking_mouse_ = false;
+    compact_drag_pending_ = false;
     suppress_next_click_ = false;
     hover_start_tick_ = 0;
+    if (GetCapture() == hwnd_) ReleaseCapture();
     SetWindowPos(hwnd_, nullptr, compact_anchor_x_, compact_anchor_y_, cw, ch,
                  SWP_NOZORDER | SWP_NOACTIVATE);
     InvalidateRect(hwnd_, nullptr, FALSE);
 }
 
+void WidgetWindow::BeginPendingCompactDrag() {
+    if (!hwnd_ || !settings_.compact_mode || !hover_expanded_ || !compact_drag_pending_) return;
+    POINT screen_pt{};
+    if (!GetCursorPos(&screen_pt)) return;
+    const float dpi_scale = GetDpiForWindow(hwnd_) / 96.0f;
+    const int cw = (int)std::round(compact_w_ * dpi_scale);
+    const int ch = (int)std::round(compact_h_ * dpi_scale);
+    int nx = screen_pt.x - drag_offset_x_;
+    int ny = screen_pt.y - drag_offset_y_;
+    HMONITOR mon = MonitorFromPoint(screen_pt, MONITOR_DEFAULTTONEAREST);
+    MONITORINFO mi{};
+    mi.cbSize = sizeof(mi);
+    if (mon && GetMonitorInfoW(mon, &mi)) {
+        const int max_x = std::max((int)mi.rcWork.left, (int)mi.rcWork.right - cw);
+        const int max_y = std::max((int)mi.rcWork.top, (int)mi.rcWork.bottom - ch);
+        nx = std::max((int)mi.rcWork.left, std::min(nx, max_x));
+        ny = std::max((int)mi.rcWork.top, std::min(ny, max_y));
+    }
+    compact_drag_pending_ = false;
+    hover_expanded_ = false;
+    hover_button_ = 0;
+    tracking_mouse_ = false;
+    suppress_next_click_ = false;
+    hover_suppressed_ = true;
+    dragging_ = true;
+    hover_start_tick_ = 0;
+    compact_anchor_x_ = nx;
+    compact_anchor_y_ = ny;
+    if (GetCapture() != hwnd_) SetCapture(hwnd_);
+    SetWindowPos(hwnd_, nullptr, nx, ny, cw, ch, SWP_NOZORDER | SWP_NOACTIVATE);
+    SetCursor(LoadCursor(nullptr, IDC_SIZEALL));
+    InvalidateRect(hwnd_, nullptr, FALSE);
+}
+
 void WidgetWindow::UpdateCompactHoverState() {
-    if (!hwnd_ || !IsWindowVisible(hwnd_) || !settings_.compact_mode || menu_open_ || dragging_) return;
+    if (!hwnd_ || !IsWindowVisible(hwnd_) || !settings_.compact_mode || menu_open_ ||
+        dragging_ || compact_drag_pending_) {
+        return;
+    }
     POINT pt{};
     if (!GetCursorPos(&pt)) return;
     RECT rc{};
@@ -440,6 +486,21 @@ LRESULT WidgetWindow::HandleMessage(UINT msg, WPARAM wParam, LPARAM lParam) {
     }
 
     case WM_MOUSEMOVE: {
+        if (compact_drag_pending_) {
+            // A press on the hover-expanded background is only a potential drag.
+            // Until the pointer actually travels beyond the system drag threshold it
+            // must behave as a plain click: no shrink, no reposition, no capture leak.
+            POINT screen_pt{};
+            if (!GetCursorPos(&screen_pt)) return 0;
+            const int dx = std::abs(screen_pt.x - compact_press_screen_.x);
+            const int dy = std::abs(screen_pt.y - compact_press_screen_.y);
+            const int cx_drag = std::max(4, GetSystemMetrics(SM_CXDRAG));
+            const int cy_drag = std::max(4, GetSystemMetrics(SM_CYDRAG));
+            if (dx >= cx_drag || dy >= cy_drag) {
+                BeginPendingCompactDrag();
+            }
+            return 0;
+        }
         if (dragging_ && settings_.compact_mode) {
             POINT screen_pt{};
             if (!GetCursorPos(&screen_pt)) return 0;
@@ -499,9 +560,10 @@ LRESULT WidgetWindow::HandleMessage(UINT msg, WPARAM wParam, LPARAM lParam) {
                 PointInRectPhysical(pt, r1) || PointInRectPhysical(pt, r2) ||
                 PointInRectPhysical(pt, r3) || PointInRectPhysical(pt, r4);
             if (!on_button) {
-                // In compact mode a drag must always show compact dimensions.
-                // Shrink under the pointer first, then follow the cursor with the
-                // compact card itself as the drag outline and final drop area.
+                // Remember the press as a potential compact drag. Do not shrink or
+                // move anything yet: a click without pointer movement must leave the
+                // expanded panel exactly where it is. BeginPendingCompactDrag()
+                // takes over once the pointer crosses the drag threshold.
                 POINT screen_pt{};
                 if (!GetCursorPos(&screen_pt)) return 0;
                 const float dpi_scale = GetDpiForWindow(hwnd_) / 96.0f;
@@ -509,31 +571,9 @@ LRESULT WidgetWindow::HandleMessage(UINT msg, WPARAM wParam, LPARAM lParam) {
                 const int ch = (int)std::round(compact_h_ * dpi_scale);
                 drag_offset_x_ = std::max(0, std::min((int)pt.x, cw - 1));
                 drag_offset_y_ = std::max(0, std::min((int)pt.y, ch - 1));
-                int nx = screen_pt.x - drag_offset_x_;
-                int ny = screen_pt.y - drag_offset_y_;
-                HMONITOR mon = MonitorFromPoint(screen_pt, MONITOR_DEFAULTTONEAREST);
-                MONITORINFO mi{};
-                mi.cbSize = sizeof(mi);
-                if (mon && GetMonitorInfoW(mon, &mi)) {
-                    const int max_x = std::max((int)mi.rcWork.left, (int)mi.rcWork.right - cw);
-                    const int max_y = std::max((int)mi.rcWork.top, (int)mi.rcWork.bottom - ch);
-                    nx = std::max((int)mi.rcWork.left, std::min(nx, max_x));
-                    ny = std::max((int)mi.rcWork.top, std::min(ny, max_y));
-                }
-                hover_expanded_ = false;
-                hover_button_ = 0;
-                tracking_mouse_ = false;
-                suppress_next_click_ = false;
-                hover_suppressed_ = true;
-                dragging_ = true;
-                hover_start_tick_ = 0;
-                compact_anchor_x_ = nx;
-                compact_anchor_y_ = ny;
-                SetWindowPos(hwnd_, nullptr, nx, ny, cw, ch,
-                             SWP_NOZORDER | SWP_NOACTIVATE);
+                compact_press_screen_ = screen_pt;
+                compact_drag_pending_ = true;
                 SetCapture(hwnd_);
-                SetCursor(LoadCursor(nullptr, IDC_SIZEALL));
-                InvalidateRect(hwnd_, nullptr, FALSE);
                 return 0;
             }
         }
@@ -563,6 +603,13 @@ LRESULT WidgetWindow::HandleMessage(UINT msg, WPARAM wParam, LPARAM lParam) {
         return 0;
 
     case WM_LBUTTONUP: {
+        if (compact_drag_pending_) {
+            // Plain click on the expanded background: keep the panel expanded and
+            // in place; dropping capture restores normal hover handling.
+            compact_drag_pending_ = false;
+            ReleaseCapture();
+            return 0;
+        }
         if (dragging_) {
             dragging_ = false;
             ReleaseCapture();
@@ -620,6 +667,7 @@ LRESULT WidgetWindow::HandleMessage(UINT msg, WPARAM wParam, LPARAM lParam) {
     }
 
     case WM_CAPTURECHANGED:
+        compact_drag_pending_ = false;
         if (dragging_) {
             dragging_ = false;
             SavePositionTo(settings_);
@@ -987,7 +1035,9 @@ void WidgetWindow::DrawCard(Gdiplus::Graphics& g, float s) {
         std::wstring msg = snapshot_.need_login ? L"需要登录 Grok 仪表盘"
                                                : (refreshing_ ? L"正在获取数据…" : L"暂无数据");
         DrawText(msg, 20, 76, 20, Color(255, 228, 228, 231), FontStyleBold);
-        DrawText(L"右键菜单可登录或立即刷新", 20, 114, 12, Color(255, 113, 113, 128));
+        DrawText(snapshot_.need_login ? L"右键菜单可登录或立即刷新"
+                                      : L"右键菜单可立即刷新",
+                 20, 114, 12, Color(255, 113, 113, 128));
     }
 
     // Tokens section divider

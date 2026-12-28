@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(GrokUsage VERSION 0.1.0 LANGUAGES CXX RC)
+project(GrokUsage VERSION 0.1.1 LANGUAGES CXX RC)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -18,8 +18,6 @@ set_source_files_properties("${CMAKE_BINARY_DIR}/watcher.rc" PROPERTIES
 
 add_executable(GrokUsage WIN32
     src/main.cpp
-    src/http_client.cpp
-    src/grok_billing.cpp
     src/settings.cpp
     src/widget_window.cpp
     src/web_session.cpp
@@ -41,7 +39,6 @@ target_link_libraries(GrokUsage PRIVATE
     "${CMAKE_SOURCE_DIR}/third_party/WebView2/lib/WebView2Loader.lib"
     gdiplus.lib
     dwmapi.lib
-    winhttp.lib
     crypt32.lib
     shlwapi.lib
     shell32.lib

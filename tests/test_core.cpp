@@ -111,6 +111,92 @@ int main(int argc, char** argv) {
         CHECK(!r5.ok && !r5.need_login);
     }
 
+    // Weekly included usage now comes from the dashboard's own usage-status API,
+    // the same authenticated session that serves token statistics.
+    {
+        const std::string body = R"({
+  "availability": "available",
+  "weeklyIncludedStatus": {"status": "metered"},
+  "weeklyIncludedUsage": {
+    "usedCents": 6366,
+    "budgetCents": 16159,
+    "resetCounter": 3,
+    "periodStart": "2026-12-23T07:54:48.383Z",
+    "resetsAt": "2026-12-30T07:54:48.383Z"
+  },
+  "weeklyIncludedUsageByProduct": [
+    {"product": "cursor", "cents": 6098},
+    {"product": "grok-bot", "cents": 268},
+    {"product": "grok-app-builder", "cents": 0}
+  ]
+})";
+        WeeklyQuotaResult q = ParseWeeklyQuotaHttpResponse(200, body);
+        CHECK(q.ok);
+        CHECK(!q.need_login);
+        const double expected = 6366.0 * 100.0 / 16159.0;
+        CHECK(std::fabs(q.credit_usage_percent - expected) < 1e-9);
+        CHECK(q.period_start_ms == 1798012488383LL);
+        CHECK(q.period_end_ms == 1798617288383LL);
+        CHECK(q.products.size() == 3);
+        if (q.products.size() == 3) {
+            CHECK(q.products[0].product == "cursor");
+            CHECK(std::fabs(q.products[0].percent - 6098.0 * 100.0 / 16159.0) < 1e-9);
+            CHECK(q.products[1].product == "grok-bot");
+            CHECK(std::fabs(q.products[1].percent - 268.0 * 100.0 / 16159.0) < 1e-9);
+            CHECK(q.products[2].product == "grok-app-builder");
+            CHECK(q.products[2].percent == 0.0);
+        }
+    }
+    // proto-JSON int64 values may arrive as strings; 0/0 is a valid new cycle.
+    {
+        const std::string body = R"({
+  "availability": "available",
+  "weeklyIncludedUsage": {
+    "usedCents": "1500", "budgetCents": "2000",
+    "periodStart": "2026-12-23T07:54:48.383Z", "resetsAt": "2026-12-30T07:54:48.383Z"
+  }
+})";
+        WeeklyQuotaResult q = ParseWeeklyQuotaHttpResponse(200, body);
+        CHECK(q.ok);
+        CHECK(std::fabs(q.credit_usage_percent - 75.0) < 1e-9);
+        CHECK(q.products.empty());
+
+        const std::string zero = R"({
+  "availability": "available",
+  "weeklyIncludedUsage": {
+    "usedCents": 0, "budgetCents": 0,
+    "periodStart": "2026-12-23T07:54:48.383Z", "resetsAt": "2026-12-30T07:54:48.383Z"
+  }
+})";
+        WeeklyQuotaResult q0 = ParseWeeklyQuotaHttpResponse(200, zero);
+        CHECK(q0.ok && q0.credit_usage_percent == 0.0);
+    }
+    // Login pages / 401 / 403 become a login prompt, never a fake 0%.
+    {
+        WeeklyQuotaResult r1 = ParseWeeklyQuotaHttpResponse(401, R"({"error":"not_authenticated"})");
+        CHECK(!r1.ok && r1.need_login);
+        WeeklyQuotaResult r2 = ParseWeeklyQuotaHttpResponse(403, "");
+        CHECK(!r2.ok && r2.need_login);
+        WeeklyQuotaResult r3 = ParseWeeklyQuotaHttpResponse(200, "<!doctype html><title>Sign in</title>");
+        CHECK(!r3.ok && r3.need_login);
+    }
+    // Schema drift, missing fields and server errors are reported without a login prompt.
+    {
+        auto not_login_error = [](const WeeklyQuotaResult& r) {
+            return !r.ok && !r.need_login && !r.error.empty();
+        };
+        CHECK(not_login_error(ParseWeeklyQuotaHttpResponse(200, "not json")));
+        CHECK(not_login_error(ParseWeeklyQuotaHttpResponse(503, "{}")));
+        CHECK(not_login_error(ParseWeeklyQuotaHttpResponse(
+            200, R"({"availability":"unavailable","weeklyIncludedUsage":{"usedCents":1,"budgetCents":2}})")));
+        CHECK(not_login_error(ParseWeeklyQuotaHttpResponse(
+            200, R"({"availability":"available"})")));
+        CHECK(not_login_error(ParseWeeklyQuotaHttpResponse(
+            200, R"({"availability":"available","weeklyIncludedUsage":{"usedCents":10,"budgetCents":100}})")));
+        CHECK(not_login_error(ParseWeeklyQuotaHttpResponse(
+            200, R"({"availability":"available","weeklyIncludedUsage":{"usedCents":10,"budgetCents":0,"periodStart":"2026-12-23T07:54:48.383Z","resetsAt":"2026-12-30T07:54:48.383Z"}})")));
+    }
+
     if (g_failures == 0) {
         std::cout << "All GrokUsage core tests passed." << std::endl;
         return 0;

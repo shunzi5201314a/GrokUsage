@@ -5,9 +5,11 @@ GROKUSAGE_DEBUG=1, then:
     python tests/manual_drag_smoke.py <GrokUsage PID>
 
 The script uses the real pointer plus posted mouse messages on the real widget:
-hover-expand -> press drag background -> verify immediate shrink to compact
-dimensions -> move -> release -> verify the final compact drop rectangle and
-that the card stays visible at that spot (does not re-expand or jump).
+hover-expand -> plain click on background -> verify the card stays expanded,
+at the same position and never shrinks/moves -> press background and move
+beyond the drag threshold -> verify shrink to compact dimensions -> release ->
+verify the final compact drop rectangle and that the card stays visible at that
+spot (does not re-expand or jump).
 Leaves the app running in FULL mode for manual_ui_smoke.py / manual_compact_smoke.py.
 """
 import ctypes
@@ -139,24 +141,38 @@ try:
     assert size() == FULL, "pointer left the expanded area unexpectedly"
     press_cursor = cursor()
     print(f"pressing background: screen={press_cursor} client=({client_x},{client_y})")
-    u.PostMessageW(h, WM_LBUTTONDOWN, MK_LBUTTON, lp(client_x, client_y))
-    time.sleep(0.25)
 
-    # 1) On press the window must already be compact (visible compact drag outline).
-    assert size() == COMPACT, f"drag did not immediately use compact size: {size()}"
-    shrunk = rect()
+    # 0) Regression: a plain click (press + release without moving) must NOT be
+    # treated as a drag: the hover-expanded panel must keep its size, position
+    # and expanded state.
+    before_click = rect()
+    u.PostMessageW(h, WM_LBUTTONDOWN, MK_LBUTTON, lp(client_x, client_y))
+    time.sleep(0.2)
+    assert size() == FULL, f"plain press shrank the widget: {size()}"
+    held = rect()
+    assert (held.left, held.top) == (before_click.left, before_click.top), "plain press moved the widget"
+    u.PostMessageW(h, WM_LBUTTONUP, 0, lp(client_x, client_y))
+    time.sleep(0.25)
+    assert size() == FULL, f"plain click collapsed the widget: {size()}"
+    after_click = rect()
+    assert (after_click.left, after_click.top) == (before_click.left, before_click.top), "plain click moved the widget"
+    print(f"plain click: widget stayed at ({after_click.left},{after_click.top}) size={size()} (expanded)")
+
+    # 1) Press and actually move beyond the drag threshold. Only now may the
+    # widget shrink to the compact drag outline under the pointer.
     off_x = min(client_x, COMPACT[0] - 1)
     off_y = min(client_y, COMPACT[1] - 1)
-    assert abs(shrunk.left - (press_cursor[0] - off_x)) <= 3, (shrunk.left, press_cursor[0] - off_x)
-    assert abs(shrunk.top - (press_cursor[1] - off_y)) <= 3, (shrunk.top, press_cursor[1] - off_y)
-    print(f"on press: shrunk under pointer, compact rect=({shrunk.left},{shrunk.top},{shrunk.right},{shrunk.bottom})")
+    u.PostMessageW(h, WM_LBUTTONDOWN, MK_LBUTTON, lp(client_x, client_y))
+    time.sleep(0.15)
+    assert size() == FULL, f"drag shrank before pointer moved: {size()}"
 
-    # 2) Move the real pointer while captured; window should follow at compact size.
+    # Move the real pointer well past drag threshold, then notify the window.
     target_x, target_y = press_cursor[0] - px(120), press_cursor[1] + px(70)
     assert move_pointer(target_x, target_y), "could not move pointer during drag"
     moved_cursor = cursor()
-    # Post an extra mouse-move in case the OS coalesced the pointer move.
     u.PostMessageW(h, WM_MOUSEMOVE, MK_LBUTTON, 0)
+    assert wait_size(COMPACT), f"drag did not shrink to compact outline after moving: {size()}"
+    shrunk = rect()
     expected_left = moved_cursor[0] - off_x
     expected_top = moved_cursor[1] - off_y
     deadline = time.time() + 2
@@ -170,7 +186,7 @@ try:
     assert abs(moved.left - expected_left) <= 4 and abs(moved.top - expected_top) <= 4, (
         (moved.left, moved.top), (expected_left, expected_top)
     )
-    assert (moved.left, moved.top) != (shrunk.left, shrunk.top), "window did not follow drag"
+    assert (moved.left, moved.top) != (expanded.left, expanded.top), "window did not follow drag"
     print(f"dragging: compact rect moved to ({moved.left},{moved.top}) at compact size {size()}")
 
     # 3) Release: final drop rectangle is exactly this compact rectangle.

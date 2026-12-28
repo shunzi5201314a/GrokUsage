@@ -59,6 +59,7 @@ private:
     void BuildContextMenu();
     void ExpandFromCompact();
     void CollapseToCompact();
+    void BeginPendingCompactDrag();
     void UpdateCompactHoverState();
     bool IsCompactResting() const { return settings_.compact_mode && !hover_expanded_; }
     void PositionFullWindow(int x, int y);
@@ -77,12 +78,14 @@ private:
     bool refreshing_ = false;
     bool hover_expanded_ = false;
     bool suppress_next_click_ = false;
+    bool compact_drag_pending_ = false;
     bool menu_open_ = false;
     bool dragging_ = false;
     bool hover_suppressed_ = false;
     ULONGLONG hover_start_tick_ = 0;
     int drag_offset_x_ = 0;
     int drag_offset_y_ = 0;
+    POINT compact_press_screen_{};
     int compact_anchor_x_ = 0;
     int compact_anchor_y_ = 0;
     bool tracking_mouse_ = false;

@@ -2,15 +2,12 @@
 #include <shellapi.h>
 #include <objbase.h>
 
-#include <atomic>
 #include <fstream>
 #include <memory>
-#include <thread>
 
 #include "app_state.hpp"
 #include "app_resource.h"
 #include "dashboard_usage.hpp"
-#include "grok_billing.hpp"
 #include "settings.hpp"
 #include "web_session.hpp"
 #include "widget_window.hpp"
@@ -19,7 +16,7 @@
 #pragma comment(lib, "ole32.lib")
 
 namespace {
-constexpr UINT WM_APP_REFRESH_DONE = WM_APP + 0x60;
+constexpr UINT WM_APP_WEEKLY_DONE = WM_APP + 0x60;
 constexpr UINT WM_APP_TRAY = WM_APP + 0x61;
 constexpr UINT WM_APP_TOKENS_DONE = WM_APP + 0x62;
 constexpr UINT TRAY_ICON_ID = 1;
@@ -118,9 +115,9 @@ private:
 
     LRESULT OnMessage(UINT msg, WPARAM wParam, LPARAM lParam) {
         switch (msg) {
-        case WM_APP_REFRESH_DONE: {
-            std::unique_ptr<WeeklyBilling> w(reinterpret_cast<WeeklyBilling*>(lParam));
-            OnRefreshDone(std::move(w));
+        case WM_APP_WEEKLY_DONE: {
+            std::unique_ptr<WeeklyQuotaResult> w(reinterpret_cast<WeeklyQuotaResult*>(lParam));
+            OnWeeklyDone(std::move(w));
             return 0;
         }
         case WM_APP_TOKENS_DONE: {
@@ -141,8 +138,21 @@ private:
                 // Login flow navigated back to grok.com dashboard; refresh shortly after.
                 SetTimer(app_hwnd_, TIMER_LOGIN_REFRESH, 1200, nullptr);
             } else if (wParam == 2) {
-                if (web_.SessionLikelyAuthed() && snapshot_.has_data && !token_inflight_) {
-                    RequestTokens();
+                if (web_.SessionLikelyAuthed()) {
+                    if (!quota_inflight_ &&
+                        (!snapshot_.has_data || snapshot_.need_login || snapshot_.stale)) {
+                        RequestRefresh(false);
+                    } else if (snapshot_.has_data && !token_inflight_) {
+                        RequestTokens();
+                    }
+                } else if (!snapshot_.has_data && !quota_inflight_) {
+                    // The hidden page is on a sign-in/redirect page. Prompt for the
+                    // dashboard login instead of leaving the widget on "正在获取数据…".
+                    snapshot_.loading = false;
+                    snapshot_.need_login = true;
+                    snapshot_.status_text = L"需要登录 Grok 仪表盘";
+                    widget_.SetRefreshing(false);
+                    widget_.SetSnapshot(snapshot_);
                 }
             } else if (wParam == 3) {
                 if (snapshot_.has_data && !token_inflight_) RequestTokens();
@@ -151,7 +161,7 @@ private:
         }
         case WM_TIMER: {
             if (wParam == TIMER_PERIODIC) {
-                if (!worker_busy_) RequestRefresh(false);
+                if (!quota_inflight_) RequestRefresh(false);
             } else if (wParam == TIMER_WEB_POLL) {
                 web_.TickCheckTimeouts();
             } else if (wParam == TIMER_LOGIN_REFRESH) {
@@ -169,27 +179,35 @@ private:
     }
 
     void RequestRefresh(bool manual) {
-        if (worker_busy_.exchange(true)) return;
-        if (worker_.joinable()) worker_.join();
+        if (quota_inflight_) return;
+        if (!web_.IsReady()) {
+            if (!snapshot_.has_data) {
+                snapshot_.loading = true;
+                widget_.SetRefreshing(true);
+                widget_.SetSnapshot(snapshot_);
+            }
+            return;
+        }
 
+        quota_inflight_ = true;
         snapshot_.loading = true;
         widget_.SetRefreshing(true);
         widget_.SetSnapshot(snapshot_);
 
-        worker_ = std::thread([this]() {
-            GrokBillingClient client;
-            auto weekly = std::make_unique<WeeklyBilling>(client.Fetch());
-            if (!PostMessageW(app_hwnd_, WM_APP_REFRESH_DONE, 0,
-                              reinterpret_cast<LPARAM>(weekly.release()))) {
+        FetchWeeklyQuota(web_, [this](WeeklyQuotaResult result) {
+            auto ptr = std::make_unique<WeeklyQuotaResult>(std::move(result));
+            if (!PostMessageW(app_hwnd_, WM_APP_WEEKLY_DONE, 0,
+                              reinterpret_cast<LPARAM>(ptr.get()))) {
                 // Window already gone; object is leaked but process is exiting.
+                return;
             }
+            ptr.release();
         });
         (void)manual;
     }
 
-    void OnRefreshDone(std::unique_ptr<WeeklyBilling> weekly) {
-        worker_busy_ = false;
-        if (worker_.joinable()) worker_.join();
+    void OnWeeklyDone(std::unique_ptr<WeeklyQuotaResult> weekly) {
+        quota_inflight_ = false;
         snapshot_.loading = false;
         widget_.SetRefreshing(false);
 
@@ -226,10 +244,8 @@ private:
             RequestTokens();
         } else {
             if (!snapshot_.has_data) {
-                snapshot_.need_login = (weekly->error.find(L"登录") != std::wstring::npos ||
-                                        weekly->error.find(L"凭证") != std::wstring::npos ||
-                                        weekly->error.find(L"令牌") != std::wstring::npos);
-                snapshot_.status_text = snapshot_.need_login ? L"需要登录 Grok" : L"周额度暂不可用";
+                snapshot_.need_login = weekly->need_login;
+                snapshot_.status_text = snapshot_.need_login ? L"需要登录 Grok 仪表盘" : L"周额度暂不可用";
             } else {
                 snapshot_.stale = true;
                 snapshot_.status_text = L"刷新失败 · 显示旧数据";
@@ -421,8 +437,6 @@ private:
             KillTimer(app_hwnd_, TIMER_WEB_POLL);
             KillTimer(app_hwnd_, TIMER_LOGIN_REFRESH);
         }
-        worker_busy_ = false;
-        if (worker_.joinable()) worker_.join();
         web_.Shutdown();
     }
 
@@ -432,8 +446,7 @@ private:
     WebSession web_;
     AppSettings settings_;
     UsageSnapshot snapshot_;
-    std::thread worker_;
-    std::atomic<bool> worker_busy_{false};
+    bool quota_inflight_ = false;
     bool quit_ = false;
     bool token_inflight_ = false;
     int64_t last_tokens_period_start_ms_ = 0;

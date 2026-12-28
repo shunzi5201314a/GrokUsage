@@ -63,7 +63,7 @@ git add -n .
 
 ### 2.4 非公开 API 声明
 
-数据接口来自 Grok CLI / Grok 仪表盘内部使用的接口，不是有稳定性承诺的公开 API：
+数据接口来自 Grok 仪表盘内部使用的接口，不是有稳定性承诺的公开 API：
 - 在 README 与 Release 说明中明确 “unofficial / internal APIs may change”
 - 不承诺接口长期可用，不提供代登录、token 托管或账号共享能力
 - 不接受或提交任何用户的登录凭证、cookie dump、token 日志
@@ -168,7 +168,7 @@ jobs:
 7. Release 附件建议：
    - `GrokUsage-v0.1.0-win-x64.zip`：`GrokUsage.exe`、`WebView2Loader.dll`、`README.md`、`LICENSE`、`THIRD_PARTY_NOTICES.md`
    - `SHA256SUMS.txt`
-8. 发布说明写清：Windows 10/11 x64、WebView2 Runtime、首次需要登录 Grok 仪表盘、`grok login` 用于周额度、非官方接口可能失效
+8. 发布说明写清：Windows 10/11 x64、WebView2 Runtime、首次需要登录 Grok 仪表盘（周额度与 Tokens 共用该会话）、非官方接口可能失效
 
 ## 8. 执行顺序（建议）
 

@@ -7,6 +7,8 @@
 namespace {
 constexpr const wchar_t* kDailyUsageUrl =
     L"https://grok.com/dashboard/api/dashboard/v2/query-daily-usage";
+constexpr const wchar_t* kWeeklyUsageUrl =
+    L"https://grok.com/dashboard/api/dashboard/v2/usage-status?scope=user";
 
 void WriteDebugCapture(const std::vector<WebFetchItem>& items) {
     wchar_t flag[8]{};
@@ -30,6 +32,44 @@ void WriteDebugCapture(const std::vector<WebFetchItem>& items) {
 }
 
 }  // namespace
+
+void FetchWeeklyQuota(WebSession& web, std::function<void(WeeklyQuotaResult)> cb) {
+    if (!web.IsReady()) {
+        WeeklyQuotaResult result;
+        result.error = L"WebView2 正在初始化";
+        cb(std::move(result));
+        return;
+    }
+
+    // The dashboard's "Usage & Billing" page itself calls this endpoint. It returns
+    // weeklyIncludedUsage.{usedCents,budgetCents,periodStart,resetsAt} and the
+    // per-product split for the same reset cycle, authenticated by the grok.com
+    // session cookie instead of a separate Grok CLI OAuth token.
+    WebFetchRequest weekly;
+    weekly.url = kWeeklyUsageUrl;
+    weekly.method = L"GET";
+    weekly.headers[L"Accept"] = L"application/json";
+
+    web.FetchRequests({weekly}, [cb](bool session_ok, const std::vector<WebFetchItem>& items) {
+        WeeklyQuotaResult result;
+        if (items.empty()) {
+            result.need_login = !session_ok;
+            result.error = result.need_login ? L"仪表盘需要登录" : L"周额度暂不可用";
+            cb(std::move(result));
+            return;
+        }
+        const auto& item = items.front();
+        result = ParseWeeklyQuotaHttpResponse(item.status, item.body);
+        if (!result.ok && !session_ok) {
+            // The hidden page itself is on a sign-in/redirect page (fetch may have
+            // failed with status 0 there); report a login prompt rather than a
+            // generic network error.
+            result.need_login = true;
+            result.error = L"仪表盘会话已过期，请重新登录";
+        }
+        cb(std::move(result));
+    });
+}
 
 void FetchDashboardUsage(WebSession& web,
                          int64_t period_start_ms,

@@ -4,7 +4,6 @@
 #define NOMINMAX
 #endif
 #include <windows.h>
-#include <winhttp.h>
 #include <wincrypt.h>
 #include <cmath>
 

@@ -12,7 +12,7 @@
 
 ## 下载
 
-从 [GitHub Releases](https://github.com/shunzi5201314a/GrokUsage/releases) 下载 `GrokUsage-v0.1.0-win-x64.zip`。压缩包内包含 `GrokUsage.exe`、`WebView2Loader.dll`、`README.md`、`LICENSE` 和 `THIRD_PARTY_NOTICES.md`。解压后在 Windows 10/11 x64 上直接运行 `GrokUsage.exe`。
+从 [GitHub Releases](https://github.com/shunzi5201314a/GrokUsage/releases) 下载 `GrokUsage-v0.1.1-win-x64.zip`。压缩包内包含 `GrokUsage.exe`、`WebView2Loader.dll`、`README.md`、`LICENSE` 和 `THIRD_PARTY_NOTICES.md`。解压后在 Windows 10/11 x64 上直接运行 `GrokUsage.exe`。
 
 界面预览（真实账号数据，2026-12-25 15:33 CST 截图）：
 
@@ -51,22 +51,23 @@
 
 ## 当前已验证的真实数据
 
-2026-12-25 15:33（Asia/Shanghai）对当前账号实际运行结果：
+2026-12-28 10:52（Asia/Shanghai）合并数据源后的实测快照（周额度与 Tokens 来自**同一个**已登录的 grok.com 仪表盘会话）：
 
 | 项目 | 值 | 来源 |
 |---|---|---|
-| Weekly included usage | `31%` | 官方 Grok CLI 账单接口 `creditUsagePercent`，与仪表盘一致 |
-| Resets | `2026-12-30 15:54`（本地时间） | 同一响应的 `currentPeriod.end` = `2026-12-30T07:54:48.383Z` |
-| 本周期已用 Tokens（Total） | `375,462,666` | 仪表盘日用量接口 `totalTokens` |
-| 其中 Included Tokens | `362,591,631` | 同响应 `totalIncludedTokens` |
+| Weekly included usage | `39.66%`（界面四舍五入显示 `40%`） | 仪表盘 `usage-status` 的 `weeklyIncludedUsage.usedCents / budgetCents`，与仪表盘页面同源 |
+| Resets | `2026-12-30 15:54`（本地时间） | 同一响应的 `weeklyIncludedUsage.resetsAt` = `2026-12-30T07:54:48.383Z` |
+| 本周期已用 Tokens（Total） | `457,906,542` | 仪表盘日用量接口 `query-daily-usage` 的 `totalTokens` |
+| 其中 Included Tokens | `445,035,507` | 同响应 `totalIncludedTokens` |
 
 > 数据实时变化；上表是一次实测快照，悬浮窗每 60 秒自动刷新。
 
 ### 口径核对（重要）
 
-- 周额度重置周期为 `[2026-12-23T07:54:48.383Z, 2026-12-30T07:54:48.383Z)`（毫秒级），悬浮窗把**完全相同**的起止时间传给仪表盘的用量查询接口。
-- 不能用 UTC 自然日取整：以校验时为例，按 `Dec 23 00:00 → Dec 30` 会得到 `592,857,106`，比真实周期多 2 亿多（包含重置前 07:54 之前的用量）。精确周期查询得到 `375,192,513`，其中 `Included 362,321,478`。
-- 作为交叉核对，用同一接口按仪表盘默认的 `Dec 1 – Dec 26 UTC` 查询得到 `1,956,273,961 / Included 1,906,765,057`，与页面 DOM 上显示的 `1,956,273,961 tokens / 1,906,765,057 tokens` **逐位一致**。
+- 周额度重置周期由 `usage-status` 返回为 `[2026-12-23T07:54:48.383Z, 2026-12-30T07:54:48.383Z)`（毫秒级），悬浮窗把**完全相同**的起止时间传给仪表盘的日用量查询接口。
+- 周额度百分比 = `usedCents * 100 / budgetCents`。实测 10:46 UTC+8 时接口返回 `usedCents=6366`、`budgetCents=16159`（39.39%），同一时刻页面 DOM 显示 `Weekly included usage 39%`、`Grok Build 37%`、`Grok Bot 2%`，接口原始 `weeklyIncludedUsageByProduct` 为 `cursor 6098`、`grok-bot 268`、`grok-app-builder 0`。
+- 不能用 UTC 自然日取整：以 2026-12-25 校验为例，按 `Dec 23 00:00 → Dec 30` 会得到 `592,857,106`，比真实周期多 2 亿多（包含重置前 07:54 之前的用量）。精确周期查询得到 `375,192,513`，其中 `Included 362,321,478`。
+- 作为交叉核对，按仪表盘默认的月范围查询得到 `1,956,273,961 / Included 1,906,765,057`，与页面 DOM 上显示的值 **逐位一致**。
 - 悬浮窗大字 `本周期已用 Tokens` 显示的是 **Total**（包含所有 usageType：included / on_demand / free 等）；右侧 `Included` 是 Total 的子集，**不是**额外再加一次。
 - 重置后旧的 tokens 会自动清除；如果刷新失败但本周期已有旧值，会保留并明确标注 `旧数据` / `需重新登录`。
 
@@ -93,7 +94,7 @@ GrokUsage.exe
   - 窗口置顶（勾选切换）
   - 开机自动启动（勾选切换，写 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`，默认关闭）
   - 自动刷新间隔：30 秒 / 60 秒 / 5 分钟
-  - 登录 / 重新登录 Grok 仪表盘
+  - 登录 / 重新登录 Grok 仪表盘（周额度和 Tokens 共用这一个登录会话）
   - 在浏览器中打开 Usage 页面
   - 隐藏悬浮窗 / 显示悬浮窗 / 退出
 - 隐藏后程序仍在托盘运行；要完全退出请用菜单里的「退出」。
@@ -106,38 +107,38 @@ GrokUsage.exe
 - **极简模式**：**80×40（逻辑像素）**，左右各 40px。左半用**圆形进度环**展示周用量进度，百分比数字（如 `36%`）放在圆环中心，环的颜色随用量阈值变化；右半只显示重置时间，两行分别是 `MM-DD` 和 `HH:MM`（如 `12-30` / `15:54`）。不显示标题、按钮、进度条、倒计时或 tokens。
   - 鼠标进入极简卡片后需**连续停留 0.85 秒**才自动展开为完整界面；中途移出会重置计时，只是路过或快速划过不会误展开。
   - 展开后可正常点击顶部按钮、刷新、打开菜单；鼠标移出完整界面 → 自动收回极简卡片。
-  - **拖动**：极简模式下，无论从静止的极简卡片还是悬停展开的完整界面开始拖动，按下背景后都会立即缩回到**极简尺寸**，并以极简卡片本身作为拖动轮廓；松手位置就是最终停放位置，不会再跳到另一个位置。松手后卡片会保持停在该位置，鼠标离开后再次移入并停留 0.85 秒才恢复悬停展开。
+  - **拖动**：极简模式下，无论从静止的极简卡片还是悬停展开的完整界面开始拖动，都必须实际移动鼠标超过系统拖动阈值（约 4px）才会进入拖动；**只是单击背景不会移动或缩小悬浮窗**，悬停展开的完整界面会保持原位。进入拖动后立即缩回到**极简尺寸**，并以极简卡片本身作为拖动轮廓（落在指针下方）；松手位置就是最终停放位置，不会再跳到另一个位置。松手后卡片会保持停在该位置，鼠标离开后再次移入并停留 0.85 秒才恢复悬停展开。
   - 完整模式拖动时保持完整界面尺寸不变。
   - 悬停展开时若菜单已打开，不会因鼠标移到菜单上而收起。
   - 在极简模式下点「隐藏」或单击托盘隐藏后，再次显示仍是极简卡片；需要长期完整显示时切回「完整模式」。
 
 ## 登录与会话
 
-tokens 来自 grok.com 仪表盘自身的用量接口，必须带有效登录会话：
+周额度（百分比、重置时间、分产品占比）和本周期 Tokens 都来自同一个已登录的 grok.com 仪表盘会话，**只需要登录一次**：
 
 - 程序内嵌 **WebView2**（使用 Windows 自带的 Edge WebView2 Runtime），登录状态保存在独立目录 `userdata\webview\EBWebView`。
 - 它**不读取、不复制、不修改**你日常 Edge / Chrome 的配置或 Cookie。
 - 需要重新登录时：右键菜单 →「登录 / 重新登录 Grok 仪表盘」→ 在弹出窗口完成 Google / X 登录（如果 X 要求“授权应用”，需要你本人确认一次）。登录成功回到 `grok.com/dashboard/usage` 后悬浮窗会自动刷新。
 - `userdata\webview` 内含登录会话，**请勿分享或上传该目录**。删除 `userdata\webview` 相当于退出登录（下次需要重新登录）；程序不会去删它。
+- 周额度改由仪表盘自己的 `usage-status` 接口获取（与仪表盘页面显示的百分比同源），Tokens 使用同一会话调用 `query-daily-usage`。**不再需要官方 Grok CLI，也不读写 `%USERPROFILE%\.grok\auth.json`**；因此不会再出现“网页已登录、周额度却提示要登录 CLI”的分裂状态。
+- 只有仪表盘会话确实过期或缺失（401/403、登录 HTML、隐藏页停在登录页）时才会提示登录；网络错误、5xx 或响应字段异常只提示暂不可用，不会被误判为退出登录。
 
-另一种凭证是官方 Grok CLI 的 `%USERPROFILE%\.grok\auth.json`（`grok login` 产生）：程序只读它来拿周额度，access token 到期时在内存里向 `auth.x.ai/oauth2/token` 刷新，**不写回 auth.json**，避免和 Grok CLI 争抢 refresh token 的所有权。
-
-## 数据接口（均为当前仪表盘/官方 CLI 实际使用的接口）
+## 数据接口（均为当前仪表盘实际使用的接口）
 
 ### 1. 周额度与重置时间
 
+在已登录的隐藏 WebView2 页面里同源调用（Cookie 自动携带）：
+
 ```
-GET https://cli-chat-proxy.grok.com/v1/billing?format=credits
-Authorization: Bearer <Grok CLI OAuth access token>
-X-XAI-Token-Auth: xai-grok-cli
-x-grok-client-mode: cli
+GET https://grok.com/dashboard/api/dashboard/v2/usage-status?scope=user
+Accept: application/json
 ```
 
-取 `config.creditUsagePercent`、`config.currentPeriod.{start,end}`、`config.productUsage`（悬浮窗底部显示分产品占比，例如 `Cursor 30% · Bot 1%`）。
+读取 `weeklyIncludedUsage.{usedCents,budgetCents,periodStart,resetsAt}`：百分比 = `usedCents * 100 / budgetCents`，重置时间取 `resetsAt`；`weeklyIncludedUsageByProduct[]` 提供分产品 `cents`，按同一预算换算后在悬浮窗底部显示（例如 `Build 38% · Bot 2% · App Builder 0%`）。响应中的 `monthlyUsage`、`weeklyIncludedStatus` 等字段本程序不使用。
 
 ### 2. 本重置周期 tokens
 
-在已登录的隐藏 WebView2 页面里同源调用（Cookie 自动携带）：
+在同一个隐藏 WebView2 页面里同源调用（Cookie 自动携带）：
 
 ```
 POST https://grok.com/dashboard/api/dashboard/v2/query-daily-usage
@@ -145,22 +146,23 @@ Content-Type: application/json
 
 {
   "scope": "user",
-  "startTime": "2026-12-23T07:54:48.383Z",
-  "endTime":   "2026-12-30T07:54:48.383Z",
+  "startTime": "2026-12-23T07:54:48.383Z",   // 取自第 1 步的 periodStart
+  "endTime":   "2026-12-30T07:54:48.383Z",   // 取自第 1 步的 resetsAt
   "groupBy": ["usageType"],
   "filters": {},
   "topN": 20
 }
 ```
 
-读取响应的 `totalTokens` 与 `totalIncludedTokens`（`availability == "available"` 才接受）。
+读取响应的 `totalTokens` 与 `totalIncludedTokens`（`availability == "available"` 才接受）。代码块里的 `//` 注释仅用于说明，实际请求体不含注释。
 
 ### 3. 响应解析的防错
 
-- 401/403、被重定向成登录 HTML、`availability != "available"`、缺少 `totalTokens`、`included > total`、非 JSON、HTTP 非 200：都不会被当成 0 显示，而是显示提示并保留/标注旧数据。
-- 只有新周期接口返回合法的 `0` 时才显示 0。
+- 401/403、被重定向成登录 HTML、`availability != "available"`、缺少 `weeklyIncludedUsage`/`usedCents`/`budgetCents`、周期无效、缺少 `totalTokens`、`included > total`、非 JSON、HTTP 非 200：都不会被当成 0 显示，而是显示提示并保留/标注旧数据。
+- 只有接口返回合法的 `0` 时才显示 0（新周期 `usedCents=0, budgetCents=0` 视为 0%）。
+- 只有仪表盘会话确实被拒绝/缺失（401/403、登录 HTML、隐藏页停留在登录页）时才提示「需要登录 Grok 仪表盘」；网络错误、5xx、字段异常只提示暂不可用。
 
-> 注：上述仪表盘接口和 CLI 账单接口是官方产品内部使用的非公开 API，没有稳定性承诺，未来改版可能需要更新解析。解析逻辑已隔离在 `src/dashboard_usage_parse.cpp` 与 `src/grok_billing.cpp`。
+> 注：上述仪表盘接口是官方产品内部使用的非公开 API，没有稳定性承诺，未来改版可能需要更新解析。解析逻辑已隔离在 `src/dashboard_usage_parse.cpp`。
 
 ## 构建
 
@@ -196,16 +198,18 @@ GrokUsageTests 已由 CTest 执行（1/1 passed）
 - token 缩写、千分位、倒计时格式化
 - 使用真实响应脱敏后的回归 fixture `tests/fixtures/daily_usage_cycle.json`：断言 `375192513` / `362321478`
 - 月总量 `1956273961` / `1906765057` 的字段解析
-- 新周期 0 值、字符串化 int64、401/403/HTML 登录页、缺字段、`included > total`、`availability=unavailable`、非 JSON、HTTP 503 等边界
+- 周额度 `usage-status`：`usedCents/budgetCents` 百分比、周期起止、分产品占比、字符串化 int64、预算为 0、401/403/HTML 登录页、缺字段、`availability=unavailable`、非 JSON、HTTP 503 等边界
+- Tokens：新周期 0 值、字符串化 int64、401/403/HTML 登录页、缺字段、`included > total`、`availability=unavailable`、非 JSON、HTTP 503 等边界
 
 另外做过真实运行验证：
 
+- **2026-12-28 合并数据源后只使用已登录的 WebView2 会话实测**（无需 Grok CLI）：`weekly_percent=39.66`，`tokens_total=457906542`，`tokens_included=445035507`，`need_login=false`
 - `GrokUsage.exe` 从已登录的 WebView2 配置端到端读取：`weekly=31%`，`tokens_total=375192513`，`tokens_included=362321478`
 - 手动刷新后数值前进（实测 `375462666` / `362591631`，说明不是静态缓存）
 - 隐藏/显示切换、置顶切换、托盘图标存在、开机启动写入并删除注册表项（测试完保持关闭），均通过
 - 在 **125% 缩放的副屏（DPI=120，窗口 475×390 物理像素）** 上用真实 Win32 鼠标消息测试四个顶部按钮：刷新按钮使更新时间前进、隐藏按钮生效、托盘左键恢复显示、菜单按钮弹出真实 `#32768` 菜单并可取消、关闭按钮正常退出进程；卡片背景仍返回 `HTCAPTION` 可拖动。脚本见 `tests/manual_ui_smoke.py`（需在 `GROKUSAGE_DEBUG=1` 启动的测试实例上运行，末尾会点击关闭按钮）。
 - 极简模式在 100% 与 DPI=120 下测试：80×40 逻辑像素 → **80×40 / 100×50** 物理像素；左侧圆形进度环内百分比清晰、右侧两行显示 `MM-DD` / `HH:MM`。真实鼠标进入后 **0.5 秒仍不展开**，连续停留过 **0.85 秒门限**后展开完整界面（回归测得约 1.01 秒，含测试移动与 80ms 轮询开销），顶部按钮恢复可点击，移出自动收回；切回完整模式及 `compact_mode` 持久化均通过。脚本见 `tests/manual_compact_smoke.py`（会在测试中短暂移动并恢复真实鼠标，运行后应用保持完整模式）。
-- 极简模式拖动回归：悬停展开后按住背景 → 立即变为极简卡片 80×40（125% 下 100×50）并跟随鼠标（全程维持极简尺寸）→ 松手后停在最终位置不跳动、配置保存的坐标等于卡片最终左上角；鼠标仍在卡片内时不会立刻重新展开，移出再移入并停留 0.85 秒才恢复展开。完整模式背景仍返回 `HTCAPTION` 使用原生完整尺寸拖动。脚本见 `tests/manual_drag_smoke.py`。
+- 极简模式拖动回归：悬停展开后**单击背景不缩小、不移动、不改变展开状态**；按住背景并移动超过拖动阈值后才变为极简卡片 80×40（125% 下 100×50）并跟随鼠标（全程维持极简尺寸）→ 松手后停在最终位置不跳动、配置保存的坐标等于卡片最终左上角；鼠标仍在卡片内时不会立刻重新展开，移出再移入并停留 0.85 秒才恢复展开。完整模式背景仍返回 `HTCAPTION` 使用原生完整尺寸拖动。脚本见 `tests/manual_drag_smoke.py`。
 - 放大后 OCR 校验了最终窗口文字：`375,462,666 tokens`、`Included 362.59M`、`Resets 2026-12-30 15:54`
 - 极简卡片截图为实际 **80×40** 像素：左侧圆形进度环的外径约35px，中心20px处显示百分比，环不越过中间分隔线；右侧日期/时间两行位于 x=46–75，均在各自40px半区内，没有标题、按钮或 tokens。
 - 图标校验：`resources/watcher.ico` 可由 Pillow 正常打开，包含 9 个 RGBA 帧（16–256）；逐帧对比 Cursor 原始备份，RGB 差异仅在**右下角眼睛徽记**（256px 下为 `(178,187)–(248,229)`），所有尺寸的 alpha 通道逐像素完全一致（透明圆角轮廓未改变）；用 `ExtractAssociatedIcon` 从最终 exe 提取的 32×32 图标与生成 ICO 的 32px 帧逐像素一致；`D:\cursor\Cursor.exe` 校验前后 SHA-256 均为 `390E3CFDF58E2DE2374B682FB0B8E48ADB862B77002FD2846341D90F2F0316CF`，确认未被修改。
@@ -230,11 +234,9 @@ GrokUsage/
 ├─ src/
 │  ├─ main.cpp                   # 托盘 + 定时刷新 + 状态协调
 │  ├─ widget_window.{hpp,cpp}    # 原生 Win32 窗口 + GDI+ 绘制 + 菜单
-│  ├─ grok_billing.{hpp,cpp}     # 官方 Grok CLI 周额度与 OAuth 刷新
 │  ├─ web_session.{hpp,cpp}      # WebView2 隐藏页 + 登录弹窗 + 同源 JS fetch
-│  ├─ dashboard_usage.{hpp,cpp}  # 查询本周 tokens
-│  ├─ dashboard_usage_parse.{hpp,cpp} # 纯函数响应解析
-│  ├─ http_client.{hpp,cpp}      # WinHTTP 客户端
+│  ├─ dashboard_usage.{hpp,cpp}  # 同一 WebView2 会话查询周额度与本周 tokens
+│  ├─ dashboard_usage_parse.{hpp,cpp} # 纯函数响应解析（周额度 + tokens）
 │  ├─ settings.{hpp,cpp}         # 配置持久化 + HKCU Run
 │  ├─ app_state.hpp / common.hpp
 │  ├─ app_resource.h             # IDI_WATCHER_ICON = 101
@@ -256,7 +258,7 @@ GrokUsage/
 
 - 配置：`%LOCALAPPDATA%\GrokUsage\config.json`（窗口位置、置顶、刷新间隔、开机启动状态、`compact_mode` 显示模式）。
 - 窗口位置/设置改变时自动保存；首次启动在屏幕右下角。
-- 不发送任何遥测，不连接除 `auth.x.ai`、`cli-chat-proxy.grok.com`、`grok.com`（及其页面资源）以外的第三方服务；不包含升级检查。
+- 不发送任何遥测；程序自身的业务请求只访问 `grok.com`（WebView2 加载该页面所需的资源由 grok.com 页面决定），不包含升级检查。
 - 程序没有后台服务、没有安装驱动、不写系统目录，不需要管理员权限（写入的只有：程序目录下的 `userdata\webview` WebView2 数据、`%LOCALAPPDATA%\GrokUsage\config.json`，以及用户手动勾选开机启动时的 `HKCU\...\Run\GrokUsage`）。
 - 开发诊断（默认关闭）：设置环境变量 `GROKUSAGE_DEBUG=1` 会在 `%TEMP%` 写入 `grokusage-state-debug.json`（只含百分比/token 计数/状态，不含令牌或 Cookie）和 `grokusage-token-debug.json`（接口响应用于排查）。不需要时不要开启。
 - 换机器/重新分发：只分发源码和构建产物即可；不要带上 `userdata\webview`，新用户第一次用菜单登录一次。
